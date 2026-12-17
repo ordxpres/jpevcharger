@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sherwin Kitchen — IKEA Delivery Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- html5-qrcode library for mobile camera barcode scanning -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            ikea: {
+              blue: '#0058A3',
+              dark: '#00427A',
+              yellow: '#FFDB00',
+              yellowDark: '#E6C500'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f4f6f8;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Hide scrollbar for horizontal filter pills */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Highlight pulse when an item is matched via barcode scan */
+    @keyframes scanHighlight {
+      0% { background-color: #fef08a; transform: scale(1.015); box-shadow: 0 0 0 3px #0058A3; }
+      100% { background-color: #ffffff; transform: scale(1); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    }
+    .scan-pulse {
+      animation: scanHighlight 1.6s ease-out;
+    }
+    /* Toast slide-in animation */
+    @keyframes toastIn {
+      from { transform: translate(-50%, 24px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .toast-animate {
+      animation: toastIn 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-900 pb-24">
+
+  <!-- Sticky Top Dashboard Header -->
+  <header class="sticky top-0 z-30 bg-ikea-blue text-white shadow-md">
+    <div class="max-w-3xl mx-auto px-4 pt-3 pb-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-ikea-yellow text-ikea-blue tracking-wide">
+              IKEA
+            </span>
+            <h1 class="text-base sm:text-lg font-bold truncate">Sherwin Kitchen — 11/7</h1>
+          </div>
+          <p class="text-[11px] text-blue-100 truncate mt-0.5">
+            Design ID: 54E701EB-B324-466D-9C22-205F68DA952C
+          </p>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-xs text-blue-100 font-medium">Total Value</div>
+          <div class="text-sm sm:text-base font-extrabold text-ikea-yellow">$9,131.98</div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mt-3">
+        <div class="flex items-center justify-between text-xs font-semibold mb-1">
+          <span id="progressText">0 / 0 items received</span>
+          <span id="progressPercent" class="text-ikea-yellow">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-blue-900/50 rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-ikea-yellow rounded-full transition-all duration-300 ease-out" style="width: 0%;"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-3xl mx-auto px-3 sm:px-4 pt-4 space-y-4">
+
+    <!-- Prominent Barcode Scanner & Quick Manual Entry Card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="openScannerBtn" type="button"
+          class="flex-1 flex items-center justify-center gap-2 bg-ikea-blue hover:bg-ikea-dark active:scale-[0.98] text-white font-bold py-3.5 px-5 rounded-xl shadow-sm transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M11 8v8M14 8v8M17 8v8" />
+          </svg>
+          Scan Barcode
+        </button>
+
+        <form id="manualEntryForm" class="flex-1 flex gap-2">
+          <input id="manualCodeInput" type="text" inputmode="numeric" placeholder="Type code (e.g. 302.653.86)"
+            class="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ikea-blue focus:border-ikea-blue" />
+          <button type="submit"
+            class="bg-ikea-yellow hover:bg-ikea-yellowDark active:scale-[0.98] text-ikea-blue font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition shrink-0 cursor-pointer">
+            Match
+          </button>
+        </form>
+      </div>
+
+      <!-- Backup / Export / Import / Reset Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+        <div class="flex flex-wrap gap-2">
+          <button id="exportBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+            </svg>
+            Export JSON
+          </button>
+          <label
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12" />
+            </svg>
+            Import JSON
+            <input id="importInput" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+        </div>
+        <button id="resetBtn" type="button"
+          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50 font-semibold transition cursor-pointer">
+          Reset Progress
+        </button>
+      </div>
+    </section>
+
+    <!-- Search & Filters -->
+    <section class="space-y-2.5">
+      <div class="relative">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+        </svg>
+        <input id="searchInput" type="search" placeholder="Search name, article #, or cabinet (#4, #15)..."
+          class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ikea-blue focus:border-ikea-blue" />
+      </div>
+
+      <!-- Status Filter Pills -->
+      <div id="statusFilters" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <button data-status="all" class="status-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer">All</button>
+        <button data-status="remaining" class="status-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer">Remaining</button>
+        <button data-status="partial" class="status-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer">Partial</button>
+        <button data-status="received" class="status-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer">Received</button>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div id="categoryFilters" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- Checklist Summary Row -->
+    <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+      <span id="showingCount">Showing 0 items</span>
+      <span>Auto-saved to device</span>
+    </div>
+
+    <!-- Item List Container -->
+    <section id="itemList" class="space-y-3"></section>
+
+  </main>
+
+  <!-- Camera Barcode Scanner Modal -->
+  <div id="scannerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/80 p-4 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between px-4 py-3 bg-ikea-blue text-white">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-ikea-yellow" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" />
+          </svg>
+          <h2 class="font-bold text-sm sm:text-base">Scan IKEA Box Barcode</h2>
+        </div>
+        <button id="closeScannerBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer" aria-label="Close scanner">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <div id="reader" class="w-full rounded-xl overflow-hidden bg-black min-h-[240px]"></div>
+        <p id="scannerStatus" class="text-xs text-center text-slate-600 font-medium">
+          Point camera at an IKEA barcode or QR code. Automatically matches 8-digit article numbers.
+        </p>
+        <div id="lastScanBanner" class="hidden rounded-xl p-3 text-xs font-semibold text-center border"></div>
+      </div>
+
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button id="doneScannerBtn" type="button"
+          class="bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition cursor-pointer">
+          Done Scanning
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Reset Confirmation Modal (no native confirm/alert) -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 space-y-4">
+      <h3 class="text-lg font-bold text-slate-900">Reset all progress?</h3>
+      <p class="text-sm text-slate-600">
+        This will set every item's received quantity back to <strong>0</strong> and clear all saved timestamps and notes. Consider exporting a JSON backup first.
+      </p>
+      <div class="flex justify-end gap-2.5">
+        <button id="cancelResetBtn" type="button"
+          class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition cursor-pointer">
+          Cancel
+        </button>
+        <button id="confirmResetBtn" type="button"
+          class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition cursor-pointer">
+          Yes, Reset All
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. MASTER IKEA KITCHEN ITEM DATA (Pre-populated from PDF specification)
+    // =========================================================================
+    const MASTER_ITEMS = [
+      // Cabinets & Frames
+      { id: '302.653.86', name: 'SEKTION base cabinet, white, 30x24x30"', category: 'Cabinets & Frames', qty: 2, price: 84.00, refs: '#3, #11' },
+      { id: '802.653.98', name: 'SEKTION base cabinet, white, 36x24x30"', category: 'Cabinets & Frames', qty: 2, price: 97.00, refs: '#4, #12' },
+      { id: '102.653.92', name: 'SEKTION base cabinet, white, 12x24x30"', category: 'Cabinets & Frames', qty: 2, price: 53.00, refs: '#6, #8' },
+      { id: '705.967.56', name: 'SEKTION corner base cabinet, white, 38x24x30"', category: 'Cabinets & Frames', qty: 1, price: 128.00, refs: '#7' },
+      { id: '505.967.57', name: 'SEKTION corner base cabinet, white, 50x24x30"', category: 'Cabinets & Frames', qty: 1, price: 150.00, refs: '#13' },
+      { id: '002.654.58', name: 'SEKTION wall cabinet, white, 18x14 3/4x40"', category: 'Cabinets & Frames', qty: 2, price: 71.00, refs: '#14, #18' },
+      { id: '902.654.49', name: 'SEKTION wall cabinet, white, 36x14 3/4x30"', category: 'Cabinets & Frames', qty: 3, price: 85.00, refs: '#15, #16, #17' },
+      { id: '602.654.60', name: 'SEKTION wall cabinet, white, 36x14 3/4x40"', category: 'Cabinets & Frames', qty: 1, price: 97.00, refs: '#20' },
+      { id: '202.654.62', name: 'SEKTION wall cabinet, white, 30x14 3/4x15"', category: 'Cabinets & Frames', qty: 1, price: 63.00, refs: '#21' },
+      { id: '902.654.73', name: 'SEKTION wall cabinet, white, 12x14 3/4x40"', category: 'Cabinets & Frames', qty: 1, price: 47.00, refs: '#22' },
+      { id: '202.655.13', name: 'SEKTION top cabinet with ventilation, white, 36x24x20"', category: 'Cabinets & Frames', qty: 1, price: 98.00, refs: '#23' },
+
+      // Doors & Fronts
+      { id: '306.034.81', name: 'SINARP drawer front, oak veneer, 30x5"', category: 'Doors & Fronts', qty: 1, price: 92.00, refs: '#3' },
+      { id: '506.034.80', name: 'SINARP drawer front, oak veneer, 30x15"', category: 'Doors & Fronts', qty: 2, price: 114.00, refs: '#3, #21' },
+      { id: '706.034.79', name: 'SINARP drawer front, oak veneer, 30x10"', category: 'Doors & Fronts', qty: 1, price: 95.00, refs: '#3' },
+      { id: '906.034.83', name: 'SINARP drawer front, oak veneer, 36x15"', category: 'Doors & Fronts', qty: 2, price: 124.00, refs: '#12' },
+      { id: '106.034.58', name: 'SINARP door, oak veneer, 18x30"', category: 'Doors & Fronts', qty: 8, price: 140.00, refs: '#4(2), #15(2), #16(2), #17(2)' },
+      { id: '606.034.65', name: 'SINARP door, oak veneer, 24x30"', category: 'Doors & Fronts', qty: 2, price: 166.00, refs: '#5, #13' },
+      { id: '206.034.48', name: 'SINARP door, oak veneer, 12x30"', category: 'Doors & Fronts', qty: 2, price: 108.00, refs: '#6, #8' },
+      { id: '806.034.69', name: 'SINARP 2-p door/corner base cabinet set, oak veneer, 13x30"', category: 'Doors & Fronts', qty: 1, price: 238.00, refs: '#7' },
+      { id: '406.034.52', name: 'SINARP door, oak veneer, 15x30"', category: 'Doors & Fronts', qty: 2, price: 114.00, refs: '#11' },
+      { id: '305.266.28', name: 'HEJSTA glass door, anthracite/reeded glass, 18x40"', category: 'Doors & Fronts', qty: 2, price: 103.00, refs: '#14, #18' },
+      { id: '906.034.59', name: 'SINARP door, oak veneer, 18x40"', category: 'Doors & Fronts', qty: 1, price: 175.00, refs: '#20' },
+      { id: '006.034.49', name: 'SINARP door, oak veneer, 12x40"', category: 'Doors & Fronts', qty: 1, price: 130.00, refs: '#22' },
+      { id: '306.034.57', name: 'SINARP door, oak veneer, 18x20"', category: 'Doors & Fronts', qty: 2, price: 130.00, refs: '#23' },
+
+      // Drawers & Interior Fittings
+      { id: '302.656.64', name: 'MAXIMERA drawer, medium, white, 30x24"', category: 'Drawers & Interior', qty: 1, price: 59.00, refs: '#3' },
+      { id: '702.656.76', name: 'MAXIMERA drawer, high, white, 30x24"', category: 'Drawers & Interior', qty: 1, price: 67.00, refs: '#3' },
+      { id: '902.656.56', name: 'MAXIMERA drawer, low, white, 30x24"', category: 'Drawers & Interior', qty: 1, price: 54.00, refs: '#3' },
+      { id: '102.656.84', name: 'MAXIMERA drawer, high, white, 36x24"', category: 'Drawers & Interior', qty: 2, price: 79.00, refs: '#12' },
+      { id: '302.972.74', name: 'MAXIMERA pull-out interior fittings, 12"', category: 'Drawers & Interior', qty: 1, price: 89.00, refs: '#8' },
+      { id: '606.018.00', name: 'UTRUSTA corner base cabinet carousel, gray, 38"', category: 'Drawers & Interior', qty: 1, price: 110.00, refs: '#7' },
+      { id: '902.655.24', name: 'UTRUSTA shelf, white, 12x24"', category: 'Drawers & Interior', qty: 1, price: 13.00, refs: '#6' },
+      { id: '002.655.28', name: 'UTRUSTA shelf, white, 30x24"', category: 'Drawers & Interior', qty: 1, price: 29.00, refs: '#11' },
+      { id: '605.967.66', name: 'UTRUSTA shelf for corner base cabinet, white, 50"', category: 'Drawers & Interior', qty: 1, price: 38.00, refs: '#13' },
+      { id: '002.656.13', name: 'UTRUSTA shelf, glass, 18x14 3/4"', category: 'Drawers & Interior', qty: 2, price: 24.00, refs: '#14, #18' },
+      { id: '402.655.26', name: 'UTRUSTA shelf, white, 36x14 3/4"', category: 'Drawers & Interior', qty: 4, price: 29.00, refs: '#15, #16, #17, #20' },
+      { id: '402.655.31', name: 'UTRUSTA shelf, white, 12x14 3/4"', category: 'Drawers & Interior', qty: 1, price: 10.00, refs: '#22' },
+
+      // Hinges & Hardware
+      { id: '805.248.82', name: 'UTRUSTA hinge w b-in damper, 110°', category: 'Hinges & Hardware', qty: 17, price: 16.00, refs: '#4(2), #6, #11(2), #14, #15(2), #16(2), #17(2), #18, #20, #22, #23(2)' },
+      { id: '104.272.62', name: 'UTRUSTA hinge w b-in damper, 153°', category: 'Hinges & Hardware', qty: 1, price: 24.00, refs: '#7' },
+      { id: '806.073.73', name: 'UTRUSTA hinge for corner cabinet w/ damper, 95°', category: 'Hinges & Hardware', qty: 1, price: 16.00, refs: '#13' },
+      { id: '804.654.15', name: 'UTRUSTA hinge w/damper for horizontal door, white', category: 'Hinges & Hardware', qty: 1, price: 52.00, refs: '#21' },
+      { id: '103.436.44', name: 'UTRUSTA corner hardware, galvanized', category: 'Hinges & Hardware', qty: 1, price: 26.00, refs: '#20' },
+      { id: '602.845.81', name: 'SEKTION reinforced ventilated top rail, 36"', category: 'Hinges & Hardware', qty: 1, price: 16.00, refs: '#4' },
+      { id: '702.746.28', name: 'FIXA countertop support fixture, galvanized', category: 'Hinges & Hardware', qty: 1, price: 7.00, refs: '#5' },
+      { id: '002.263.15', name: 'VARIERA cover plate, white', category: 'Hinges & Hardware', qty: 2, price: 4.99, refs: '#14, #18' },
+      { id: '005.312.35', name: 'NYTTIG filler piece f over the range micro, 30"', category: 'Hinges & Hardware', qty: 1, price: 20.00, refs: '#21' },
+      { id: '105.365.05', name: 'NYTTIG back filler piece, over the range micro/hood, 30"', category: 'Hinges & Hardware', qty: 1, price: 30.00, refs: '#21' },
+
+      // Panels & Deco
+      { id: '106.034.44', name: 'SINARP cover panel, oak veneer, 25x80"', category: 'Panels & Deco', qty: 1, price: 172.00, refs: 'Cover panels' },
+      { id: '406.034.47', name: 'SINARP cover panel, oak veneer, 25x90"', category: 'Panels & Deco', qty: 3, price: 293.00, refs: 'Cover panels' },
+      { id: '606.034.46', name: 'SINARP cover panel, oak veneer, 26x36"', category: 'Panels & Deco', qty: 2, price: 103.00, refs: 'Cover panels' },
+      { id: '706.034.41', name: 'SINARP cover panel, oak veneer, 15x42 1/2"', category: 'Panels & Deco', qty: 3, price: 77.00, refs: 'Cover panels' },
+      { id: '906.034.40', name: 'SINARP cover panel, oak veneer, 15x32 1/2"', category: 'Panels & Deco', qty: 3, price: 62.00, refs: 'Cover panels' },
+      { id: '005.951.66', name: 'SINARP Deco strip, oak veneer, 87"', category: 'Panels & Deco', qty: 7, price: 79.00, refs: 'Deco strips' },
+
+      // Rails & Legs
+      { id: '602.615.27', name: 'SEKTION suspension rail, galvanized, 84"', category: 'Rails & Legs', qty: 6, price: 20.00, refs: 'Suspension rail' },
+      { id: '204.707.35', name: 'FÖRBÄTTRA toekick, matte anthracite, 84x4 1/2"', category: 'Rails & Legs', qty: 7, price: 40.00, refs: 'Legs & plinths' },
+      { id: '005.570.32', name: 'SEKTION connector rail f cabinet/cover pnl, 34 1/4"', category: 'Rails & Legs', qty: 1, price: 15.00, refs: 'Legs & plinths' },
+      { id: '105.570.36', name: 'SEKTION floor anchoring frame f kit island, 82 5/8"', category: 'Rails & Legs', qty: 2, price: 69.00, refs: 'Legs & plinths' },
+      { id: '905.560.71', name: 'SEKTION leg for cabinet, 4 1/2"', category: 'Rails & Legs', qty: 12, price: 6.00, refs: 'Legs & plinths' }
+    ];
+
+    const CATEGORIES = [
+      'All',
+      'Cabinets & Frames',
+      'Doors & Fronts',
+      'Drawers & Interior',
+      'Hinges & Hardware',
+      'Panels & Deco',
+      'Rails & Legs'
+    ];
+
+    const STORAGE_KEY = 'sherwin_ikea_kitchen_tracker_v1';
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT (Persisted automatically in localStorage)
+    // =========================================================================
+    let state = {
+      items: {}, // { [articleId]: { received: number, updatedAt: string|null, note: string } }
+      filterStatus: 'all',
+      filterCategory: 'All',
+      searchQuery: '',
+      highlightedId: null
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.items = parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+      // Ensure every master item has a valid entry
+      MASTER_ITEMS.forEach(item => {
+        if (!state.items[item.id]) {
+          state.items[item.id] = { received: 0, updatedAt: null, note: '' };
+        }
+      });
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+      } catch (e) {
+        console.error('Could not save state:', e);
+        showToast('Warning: Could not save to device storage.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. AUDIO & HAPTIC FEEDBACK (Web Audio API)
+    // =========================================================================
+    function playBeep(isSuccess = true) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = isSuccess ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(isSuccess ? 880 : 300, ctx.currentTime);
+        if (isSuccess) {
+          osc.frequency.exponentialRampToValueAtTime(1174, ctx.currentTime + 0.08);
+        }
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (isSuccess ? 0.16 : 0.24));
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + (isSuccess ? 0.17 : 0.25));
+      } catch (e) {
+        // Silently ignore audio restriction errors
+      }
+    }
+
+    function triggerVibrate(pattern = 100) {
+      try {
+        if (navigator.vibrate) navigator.vibrate(pattern);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 4. TOAST NOTIFICATIONS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-700 text-white border-emerald-500',
+        warn: 'bg-amber-500 text-slate-950 border-amber-300',
+        error: 'bg-red-600 text-white border-red-400',
+        info: 'bg-ikea-blue text-white border-blue-400'
+      };
+      container.innerHTML = `
+        <div class="toast-animate px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold text-center ${colors[type] || colors.info}">
+          ${escapeHtml(message)}
+        </div>
+      `;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        container.innerHTML = '';
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 5. ITEM UPDATE & BARCODE MATCHING LOGIC
+    // =========================================================================
+    function formatTimestamp(isoString) {
+      if (!isoString) return '';
+      const d = new Date(isoString);
+      return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
+             d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function setReceivedQty(id, newQty) {
+      const item = MASTER_ITEMS.find(i => i.id === id);
+      if (!item) return;
+      const clamped = Math.max(0, newQty);
+      state.items[id].received = clamped;
+      state.items[id].updatedAt = clamped > 0 ? new Date().toISOString() : null;
+      saveState();
+      renderDashboard();
+      renderItems();
+    }
+
+    function matchAndProcessBarcode(rawInput, fromScannerModal = false) {
+      const digitsOnly = String(rawInput || '').replace(/\D/g, '');
+      if (!digitsOnly) {
+        showToast('Please enter or scan a valid article number.', 'warn');
+        return false;
+      }
+
+      // Find any 8-digit IKEA article number contained inside the scanned string
+      const matched = MASTER_ITEMS.find(item => {
+        const cleanId = item.id.replace(/\D/g, '');
+        return digitsOnly.includes(cleanId);
+      });
+
+      const banner = document.getElementById('lastScanBanner');
+
+      if (!matched) {
+        playBeep(false);
+        triggerVibrate([60, 40, 60]);
+        const msg = `No match found for code: ${digitsOnly}`;
+        showToast(msg, 'error');
+        if (fromScannerModal && banner) {
+          banner.className = 'rounded-xl p-3 text-xs font-semibold text-center border bg-red-50 border-red-200 text-red-700';
+          banner.textContent = msg;
+        }
+        return false;
+      }
+
+      const entry = state.items[matched.id];
+      const nextCount = entry.received + 1;
+      const isOver = nextCount > matched.qty;
+
+      entry.received = isOver ? matched.qty : nextCount;
+      entry.updatedAt = new Date().toISOString();
+      state.highlightedId = matched.id;
+      saveState();
+
+      playBeep(true);
+      triggerVibrate(100);
+
+      const toastMsg = isOver
+        ? `Already complete: ${matched.name} (${matched.qty} / ${matched.qty})`
+        : `Matched: ${matched.name} — ${entry.received} / ${matched.qty} received`;
+
+      showToast(toastMsg, isOver ? 'warn' : 'success');
+
+      if (fromScannerModal && banner) {
+        banner.className = isOver
+          ? 'rounded-xl p-3 text-xs font-semibold text-center border bg-amber-50 border-amber-200 text-amber-800'
+          : 'rounded-xl p-3 text-xs font-semibold text-center border bg-emerald-50 border-emerald-200 text-emerald-800';
+        banner.textContent = toastMsg;
+      }
+
+      // Ensure matched item is visible by resetting restrictive filters if needed
+      renderDashboard();
+      renderItems();
+
+      // Scroll smoothly to the matched item card
+      setTimeout(() => {
+        const card = document.querySelector(`[data-card-id="${matched.id}"]`);
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 100);
+
+      // Clear pulse class after animation
+      setTimeout(() => {
+        if (state.highlightedId === matched.id) {
+          state.highlightedId = null;
+        }
+      }, 1800);
+
+      return true;
+    }
+
+    // =========================================================================
+    // 6. RENDERING FUNCTIONS
+    // =========================================================================
+    function renderDashboard() {
+      let totalRequired = 0;
+      let totalReceived = 0;
+
+      MASTER_ITEMS.forEach(item => {
+        totalRequired += item.qty;
+        const r = state.items[item.id]?.received || 0;
+        totalReceived += Math.min(r, item.qty);
+      });
+
+      const pct = totalRequired > 0 ? Math.round((totalReceived / totalRequired) * 100) : 0;
+      document.getElementById('progressText').textContent = `${totalReceived} / ${totalRequired} items received`;
+      document.getElementById('progressPercent').textContent = `${pct}%`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+    }
+
+    function renderFilterPills() {
+      // Status pills styling
+      document.querySelectorAll('.status-pill').forEach(btn => {
+        const active = btn.dataset.status === state.filterStatus;
+        btn.className = `status-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+          active
+            ? 'bg-ikea-blue text-white border-ikea-blue shadow-xs'
+            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+        }`;
+      });
+
+      // Category pills
+      const catContainer = document.getElementById('categoryFilters');
+      catContainer.innerHTML = CATEGORIES.map(cat => {
+        const active = cat === state.filterCategory;
+        return `
+          <button type="button" data-cat="${escapeHtml(cat)}"
+            class="cat-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+              active
+                ? 'bg-ikea-yellow text-ikea-blue border-ikea-yellowDark shadow-xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }">
+            ${escapeHtml(cat)}
+          </button>
+        `;
+      }).join('');
+
+      catContainer.querySelectorAll('.cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filterCategory = btn.dataset.cat;
+          renderFilterPills();
+          renderItems();
+        });
+      });
+    }
+
+    function renderItems() {
+      const container = document.getElementById('itemList');
+      const q = state.searchQuery.trim().toLowerCase();
+      const qDigits = q.replace(/\D/g, '');
+
+      const filtered = MASTER_ITEMS.filter(item => {
+        const entry = state.items[item.id] || { received: 0 };
+        const received = entry.received;
+
+        // Status filter
+        if (state.filterStatus === 'remaining' && received >= item.qty) return false;
+        if (state.filterStatus === 'received' && received < item.qty) return false;
+        if (state.filterStatus === 'partial' && (received === 0 || received >= item.qty)) return false;
+
+        // Category filter
+        if (state.filterCategory !== 'All' && item.category !== state.filterCategory) return false;
+
+        // Search filter
+        if (q) {
+          const idClean = item.id.replace(/\D/g, '');
+          const hay = `${item.name} ${item.id} ${item.refs} ${item.category}`.toLowerCase();
+          const matchText = hay.includes(q);
+          const matchDigits = qDigits.length >= 3 && idClean.includes(qDigits);
+          if (!matchText && !matchDigits) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('showingCount').textContent = `Showing ${filtered.length} of ${MASTER_ITEMS.length} SKUs`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500">
+            <p class="font-semibold text-sm">No matching items found.</p>
+            <p class="text-xs mt-1">Try clearing your search or switching filter pills.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const entry = state.items[item.id] || { received: 0, updatedAt: null, note: '' };
+        const r = entry.received;
+        const isDone = r >= item.qty;
+        const isPartial = r > 0 && r < item.qty;
+        const isPulsing = state.highlightedId === item.id;
+
+        const borderClass = isDone
+          ? 'border-emerald-300 bg-emerald-50/30'
+          : isPartial
+          ? 'border-amber-300 bg-amber-50/20'
+          : 'border-slate-200 bg-white';
+
+        const badgeHtml = isDone
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">
+               <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+               Received
+             </span>`
+          : isPartial
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-amber-950">Partial</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">Remaining</span>`;
+
+        return `
+          <article data-card-id="${escapeHtml(item.id)}"
+            class="rounded-2xl border p-3.5 sm:p-4 shadow-xs transition ${borderClass} ${isPulsing ? 'scan-pulse' : ''}">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="font-mono text-xs font-bold text-ikea-blue bg-blue-50 px-2 py-0.5 rounded-md">${escapeHtml(item.id)}</span>
+                  ${badgeHtml}
+                  <span class="text-[11px] font-medium text-slate-500">${escapeHtml(item.category)}</span>
+                </div>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug">${escapeHtml(item.name)}</h3>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-600">
+                  <span class="font-medium">Refs: <strong class="text-slate-800">${escapeHtml(item.refs)}</strong></span>
+                  <span>Unit: <strong class="text-slate-800">$${item.price.toFixed(2)}</strong></span>
+                  <span>Subtotal: <strong class="text-slate-800">$${(item.price * item.qty).toFixed(2)}</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Controls Row -->
+            <div class="mt-3 pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2.5">
+              <!-- Quantity Stepper -->
+              <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-xl p-1 shadow-2xs">
+                <button type="button" data-action="dec" data-id="${escapeHtml(item.id)}"
+                  class="w-10 h-10 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 font-bold text-lg text-slate-800 flex items-center justify-center transition cursor-pointer"
+                  aria-label="Decrease received quantity">−</button>
+                <div class="min-w-[68px] text-center">
+                  <span class="text-base font-extrabold ${isDone ? 'text-emerald-700' : 'text-slate-900'}">${r}</span>
+                  <span class="text-xs font-semibold text-slate-500"> / ${item.qty}</span>
+                </div>
+                <button type="button" data-action="inc" data-id="${escapeHtml(item.id)}"
+                  class="w-10 h-10 rounded-lg bg-ikea-blue hover:bg-ikea-dark active:scale-95 font-bold text-lg text-white flex items-center justify-center transition cursor-pointer"
+                  aria-label="Increase received quantity">+</button>
+              </div>
+
+              <!-- Mark All Received Button -->
+              <button type="button" data-action="all" data-id="${escapeHtml(item.id)}"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-bold transition active:scale-95 cursor-pointer ${
+                  isDone
+                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                    : 'bg-slate-900 text-white hover:bg-slate-800'
+                }">
+                ${isDone ? '✓ All Received' : `Mark All (${item.qty})`}
+              </button>
+            </div>
+
+            <!-- Optional Note & Timestamp -->
+            <div class="mt-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
+              <input type="text" data-action="note" data-id="${escapeHtml(item.id)}"
+                value="${escapeHtml(entry.note || '')}"
+                placeholder="Add note (e.g., box condition, location)..."
+                class="flex-1 bg-white/90 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ikea-blue" />
+              ${entry.updatedAt
+                ? `<span class="text-[11px] text-slate-400 shrink-0">Updated: ${escapeHtml(formatTimestamp(entry.updatedAt))}</span>`
+                : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // Attach listeners for steppers, mark-all, and notes
+      container.querySelectorAll('button[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          const action = btn.dataset.action;
+          const item = MASTER_ITEMS.find(i => i.id === id);
+          if (!item) return;
+          const cur = state.items[id].received;
+          if (action === 'inc') {
+            setReceivedQty(id, cur + 1);
+          } else if (action === 'dec') {
+            setReceivedQty(id, Math.max(0, cur - 1));
+          } else if (action === 'all') {
+            setReceivedQty(id, isDoneToggle(cur, item.qty));
+          }
+        });
+      });
+
+      container.querySelectorAll('input[data-action="note"]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const id = inp.dataset.id;
+          state.items[id].note = inp.value;
+          saveState();
+        });
+      });
+    }
+
+    function isDoneToggle(cur, qty) {
+      return cur >= qty ? 0 : qty;
+    }
+
+    // =========================================================================
+    // 7. BARCODE SCANNER MODAL (html5-qrcode)
+    // =========================================================================
+    let html5Qrcode = null;
+    let lastScanText = '';
+    let lastScanTime = 0;
+
+    async function openScanner() {
+      const modal = document.getElementById('scannerModal');
+      const status = document.getElementById('scannerStatus');
+      const banner = document.getElementById('lastScanBanner');
+      banner.className = 'hidden';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      status.textContent = 'Starting camera...';
+
+      if (typeof Html5Qrcode === 'undefined') {
+        status.textContent = 'Barcode library failed to load. Check internet connection or use manual entry.';
+        return;
+      }
+
+      try {
+        html5Qrcode = new Html5Qrcode('reader');
+        const config = {
+          fps: 10,
+          qrbox: { width: 250, height: 150 },
+          aspectRatio: 1.333,
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.QR_CODE
+          ]
+        };
+        await html5Qrcode.start(
+          { facingMode: 'environment' },
+          config,
+          (decodedText) => {
+            const now = Date.now();
+            // Debounce identical rapid scans within 1.8 seconds
+            if (decodedText === lastScanText && now - lastScanTime < 1800) return;
+            lastScanText = decodedText;
+            lastScanTime = now;
+            matchAndProcessBarcode(decodedText, true);
+          },
+          () => {} // Ignore frame-by-frame scan misses
+        );
+        status.textContent = 'Ready — align the IKEA barcode inside the box.';
+      } catch (err) {
+        console.error('Camera start failed:', err);
+        status.textContent = 'Could not access camera. Ensure HTTPS/permissions are allowed, or use manual entry.';
+      }
+    }
+
+    async function closeScanner() {
+      const modal = document.getElementById('scannerModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (html5Qrcode) {
+        try {
+          if (html5Qrcode.isScanning) {
+            await html5Qrcode.stop();
+          }
+          await html5Qrcode.clear();
+        } catch (e) {
+          console.warn('Error stopping scanner:', e);
+        }
+        html5Qrcode = null;
+      }
+    }
+
+    // =========================================================================
+    // 8. EXPORT / IMPORT / RESET
+    // =========================================================================
+    function exportBackup() {
+      const payload = {
+        project: 'Sherwin Kitchen — 11/7 Sherwin kitchen 1',
+        designId: '54E701EB-B324-466D-9C22-205F68DA952C',
+        exportedAt: new Date().toISOString(),
+        items: state.items
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sherwin-kitchen-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Backup exported successfully!', 'info');
+    }
+
+    function importBackup(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedItems = parsed.items || parsed;
+          if (!importedItems || typeof importedItems !== 'object') {
+            throw new Error('Invalid format');
+          }
+          MASTER_ITEMS.forEach(item => {
+            if (importedItems[item.id]) {
+              state.items[item.id] = {
+                received: Number(importedItems[item.id].received) || 0,
+                updatedAt: importedItems[item.id].updatedAt || null,
+                note: String(importedItems[item.id].note || '')
+              };
+            }
+          });
+          saveState();
+          renderDashboard();
+          renderItems();
+          showToast('Backup imported and restored!', 'success');
+        } catch (err) {
+          showToast('Invalid JSON backup file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 9. INITIALIZATION
+    // =========================================================================
+    function init() {
+      loadState();
+      renderDashboard();
+      renderFilterPills();
+      renderItems();
+
+      // Search input
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderItems();
+      });
+
+      // Status pills
+      document.querySelectorAll('.status-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filterStatus = btn.dataset.status;
+          renderFilterPills();
+          renderItems();
+        });
+      });
+
+      // Manual barcode form
+      document.getElementById('manualEntryForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('manualCodeInput');
+        if (matchAndProcessBarcode(input.value, false)) {
+          input.value = '';
+        }
+      });
+
+      // Scanner modal buttons
+      document.getElementById('openScannerBtn').addEventListener('click', openScanner);
+      document.getElementById('closeScannerBtn').addEventListener('click', closeScanner);
+      document.getElementById('doneScannerBtn').addEventListener('click', closeScanner);
+
+      // Export / Import
+      document.getElementById('exportBtn').addEventListener('click', exportBackup);
+      document.getElementById('importInput').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          importBackup(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      // Reset modal
+      const resetModal = document.getElementById('resetModal');
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        resetModal.classList.remove('hidden');
+        resetModal.classList.add('flex');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        MASTER_ITEMS.forEach(item => {
+          state.items[item.id] = { received: 0, updatedAt: null, note: '' };
+        });
+        saveState();
+        renderDashboard();
+        renderItems();
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+        showToast('All progress has been reset.', 'info');
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
